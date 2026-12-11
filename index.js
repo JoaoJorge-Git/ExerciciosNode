@@ -1,9 +1,7 @@
 const express = require('express')
 const morgan = require('morgan') //Adicionando o middleware morgan - Exercício 3.7 - Esse middleware configura as mensagems no log do console, possuindo presets e customizações
-const { error } = require('node:console')
-const { request } = require('node:http')
-const { type } = require('node:os')
 const app = express()
+const cors = require('cors')
 
 const requestLogger = (request, response, next) => {
     console.log('Method:', request.method)
@@ -14,33 +12,34 @@ const requestLogger = (request, response, next) => {
 
 app.use(express.json())
 app.use (morgan('tiny')) //Definindo o preset do morgan como tiny
+app.use(cors())
 app.use(requestLogger)
 
 let fones = [//Notas criadas por padrão - Exercício 3.1
     {
         id: 1,
-        nome: "Arto Hellas" ,
-        numero: "040-123456"
+        name: "Arto Hellas" ,
+        number: "040-123456"
     },
     {
         id: 2,
-        nome: "Ada Lovelace" ,
-        numero: "39-44-5323523"
+        name: "Ada Lovelace" ,
+        number: "39-44-5323523"
     },
     {
         id: 3,
-        nome: "Dan Abramov" ,
-        numero: "12-43-234345"
+        name: "Dan Abramov" ,
+        number: "12-43-234345"
     },
     {
         id: 4,
-        nome: "Mary Poppendieck" ,
-        numero: "39-23-6423122"
+        name: "Mary Poppendieck" ,
+        number: "39-23-6423122"
     },
     {
         id: 5,
-        nome: "Jonas" ,
-        numero: "32-123-62332"
+        name: "Jonas" ,
+        number: "32-123-62332"
     }
 ]
 
@@ -60,7 +59,7 @@ app.get('/api/info', (request, response) => {//Página de informações - Exerc�
 
 app.get('/api/persons/:id', (request, response) => {//Listagem de uma pessoa específica - Exercício 3.3
     const id = Number(request.params.id)
-    const person = fones.find(fone => fone.id == id)
+    const person = fones.find(fone => fone.id === id)
     
     /*if (person) {//Se a pessoa estiver na lista informa somente os dados dessa pessoa, se não existir na lista leva para 404 Not Found
         response.json(person)
@@ -87,25 +86,45 @@ const generateId = () => { //Gera um ID aleatorio - Exercício 3.5
 app.post('/api/persons', (request, response) => {//Metodo para criar uma novos contatos - Exercício 3.5
     const body = request.body
     
-    if (!body.nome || !body.numero) {//Classifica como erro 404 caso não encontre o formato correto pro conteudo ou algum erro
+    if (!body.name || !body.number) {//Classifica como erro 400 caso não encontre o formato correto pro conteudo ou algum erro
         return response.status(400).json({
             error: 'Parâmetros necessários não informados'
         })
-    } else if (fones.find(fone => fone.nome === body.nome)){
+    } else if (fones.find(fone => fone.name.toLowerCase() === body.name.toLowerCase())){
          return response.status(400).json({
-            error: 'Nome ja cadastrado!'
+            error: 'Nome já cadastrado!'
         })
     }
 
     const fone = {//Classifica os parâmetros informados
-        nome: body.nome,
-        numero: body.numero,
+        name: body.name,
+        number: body.number,
         id: generateId(),
     }
 
     fones = fones.concat(fone)
 
     response.json(fone)
+})
+
+app.put('/api/persons/:id', (request, response) => {
+    const id = Number(request.params.id)//Convertendo o valor string para number
+    const body = request.body
+    const person = fones.find(fone => fone.id === id)
+
+    if (!person) {
+        return response.status(404).json({error: 'Pessoa não encontrada' })
+    }
+
+    if (!body.name || !body.number) {
+        return response.status(400).json({error: 'Parâmetros necessários não informados'})
+    }
+
+    const updatedPerson = {id, name: body.name, number: body.number}
+
+    fones=fones.map(fone => fone.id !== id ? fone : updatedPerson)
+
+    response.json(updatedPerson)
 })
 
 app.delete(`/api/persons/:id`, (request, response) => { //Deletando os dados de uma pessoa, usar rest ou postman para enviar o DELETE para a página - Exercício 3.4
